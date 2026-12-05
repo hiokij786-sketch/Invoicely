@@ -25,39 +25,28 @@ const $=id=>document.getElementById(id);let items=[];let currency='USD';const cu
  box.textContent=message;box.style.display='block';
 }
 function clearInvoiceMessage(){const box=$('invoiceMessage');if(box)box.style.display='none'}
-function invoiceIsReady(){
- const valid=items.some(x=>String(x.description||'').trim() && Number(x.qty)>0 && Number(x.rate)>0);
- if(!valid){showInvoiceMessage('Please add an item description, quantity and rate above Rs. 0 before downloading or printing.');return false}
- clearInvoiceMessage();return true
-}
-function printInvoice(){buildPreview();if(!invoiceIsReady())return;switchTab('preview');setTimeout(()=>window.print(),250)}
+function invoiceIsReady(){clearInvoiceMessage();return true}
+function printInvoice(){buildPreview();switchTab('preview');setTimeout(()=>window.print(),250)}
 function svgEsc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function svgText(text,x,y,size=22,color='#344158',weight=400,anchor='start'){return '<text x="'+x+'" y="'+y+'" font-family="Arial, Helvetica, sans-serif" font-size="'+size+'" font-weight="'+weight+'" fill="'+color+'" text-anchor="'+anchor+'">'+svgEsc(text)+'</text>'}
 function downloadInvoiceImage(){
- buildPreview();if(!invoiceIsReady())return;
- const t=totals(), W=1240, L=88, R=1152, rowsStart=525, rowH=68;
+ buildPreview();
+ const t=totals(),W=1240,L=88,R=1152,rowsStart=525,rowH=68,filtered=items.filter(x=>String(x.description||'').trim());
  let rows='';
- items.filter(x=>String(x.description||'').trim()&&Number(x.qty)>0&&Number(x.rate)>0).forEach((it,i)=>{
-  const yy=rowsStart+i*rowH;
-  rows+=svgText(it.description,L,yy,22)+svgText(it.qty,R-380,yy,21,'#344158',400,'end')+svgText(money(it.rate),R-180,yy,21,'#344158',400,'end')+svgText(money((+it.qty||0)*(+it.rate||0)),R,yy,21,'#182338',700,'end')+'<line x1="'+L+'" y1="'+(yy+27)+'" x2="'+R+'" y2="'+(yy+27)+'" stroke="#e8edf3" stroke-width="1.5"/>';
- });
- const filtered=items.filter(x=>String(x.description||'').trim()&&Number(x.qty)>0&&Number(x.rate)>0);
- const totalsY=rowsStart+filtered.length*rowH+42;
- let ty=totalsY, totalsSvg='';
+ filtered.forEach((it,i)=>{const yy=rowsStart+i*rowH;rows+=svgText(it.description,L,yy,22)+svgText(it.qty||'0',R-380,yy,21,'#344158',400,'end')+svgText(money(it.rate),R-180,yy,21,'#344158',400,'end')+svgText(money((+it.qty||0)*(+it.rate||0)),R,yy,21,'#182338',700,'end')+'<line x1="'+L+'" y1="'+(yy+27)+'" x2="'+R+'" y2="'+(yy+27)+'" stroke="#e8edf3"/>'});
+ let ty=rowsStart+Math.max(filtered.length,1)*rowH+42,totalsSvg='';
  const addLine=(label,value,bold=false)=>{totalsSvg+=svgText(label,850,ty,bold?22:19,bold?'#182338':'#647086',bold?700:400)+svgText(value,R,ty,bold?22:19,'#182338',bold?700:600,'end');ty+=43};
- addLine('Subtotal',money(t.sub));addLine('Tax',money(t.tax));addLine('Discount','−'+money(t.disc));addLine('Shipping / other',money(t.ship));
- totalsSvg+='<line x1="820" y1="'+(ty-15)+'" x2="'+R+'" y2="'+(ty-15)+'" stroke="#dce3ed" stroke-width="2"/>';ty+=20;
- addLine('TOTAL',money(t.total),true);addLine('Amount paid',money(t.paid));addLine('Balance due',money(t.balance),true);
- const noteParts=[val('notes')?['NOTES',val('notes')]:null,val('terms')?['PAYMENT TERMS',val('terms')]:null].filter(Boolean);
- const noteY=ty+48;let notesSvg='';
- noteParts.forEach((p,i)=>{notesSvg+=svgText(p[0],L,noteY+i*74,15,'#8792a4',700);notesSvg+=svgText(p[1],L,noteY+31+i*74,18,'#647086',400)});
- const height=Math.max(1754,noteY+noteParts.length*74+110);
- const business=[val('businessAddress'),val('businessEmail'),val('businessPhone')].filter(Boolean);
- const client=[val('clientAddress'),val('clientEmail')].filter(Boolean);
- const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+height+'" viewBox="0 0 '+W+' '+height+'"><rect width="100%" height="100%" fill="#fff"/>'+svgText(val('business')||'Your Business',L,112,34,'#315eea',700)+business.map((v,i)=>svgText(v,L,157+i*32,19,'#344158')).join('')+svgText('INVOICE',R,118,48,'#1d2c46',700,'end')+svgText(val('invoiceNo')||'INV-0001',R,164,22,'#344158',700,'end')+svgText('Date: '+(val('invoiceDate')||'—'),R,202,19,'#647086',400,'end')+svgText('Due: '+(val('dueDate')||'—'),R,235,19,'#647086',400,'end')+'<line x1="'+L+'" y1="285" x2="'+R+'" y2="285" stroke="#e5eaf1" stroke-width="2"/>'+svgText('BILL TO',L,350,16,'#8792a4',700)+svgText(val('client')||'Customer name',L,393,24,'#182338',700)+client.map((v,i)=>svgText(v,L,428+i*31,19,'#344158')).join('')+svgText('DESCRIPTION',L,rowsStart-35,15,'#647086',700)+svgText('QTY',R-380,rowsStart-35,15,'#647086',700,'end')+svgText('RATE',R-180,rowsStart-35,15,'#647086',700,'end')+svgText('AMOUNT',R,rowsStart-35,15,'#647086',700,'end')+'<line x1="'+L+'" y1="'+(rowsStart-13)+'" x2="'+R+'" y2="'+(rowsStart-13)+'" stroke="#dfe5ed" stroke-width="2"/>'+rows+totalsSvg+notesSvg+'</svg>';
- const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob),img=new Image();
- img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=W;canvas.height=height;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,height);ctx.drawImage(img,0,0);URL.revokeObjectURL(url);canvas.toBlob(b=>{if(!b){showInvoiceMessage('Could not create the invoice image. Please try Print invoice.');return}const a=document.createElement('a');const fileUrl=URL.createObjectURL(b);a.href=fileUrl;a.download=(val('invoiceNo')||'invoice')+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(fileUrl),2000)},'image/png')};
- img.onerror=()=>{URL.revokeObjectURL(url);showInvoiceMessage('Could not create the invoice image in this browser. Please try Print invoice.')};img.src=url;
+ addLine('Subtotal',money(t.sub));addLine('Tax',money(t.tax));addLine('Discount','−'+money(t.disc));addLine('Shipping / other',money(t.ship));totalsSvg+='<line x1="820" y1="'+(ty-15)+'" x2="'+R+'" y2="'+(ty-15)+'" stroke="#dce3ed"/>';ty+=20;addLine('TOTAL',money(t.total),true);addLine('Amount paid',money(t.paid));addLine('Balance due',money(t.balance),true);
+ const notes=[val('notes'),val('terms')].filter(Boolean),noteY=ty+48;
+ let notesSvg='';notes.forEach((v,i)=>{notesSvg+=svgText(i?'PAYMENT TERMS':'NOTES',L,noteY+i*74,15,'#8792a4',700)+svgText(v,L,noteY+31+i*74,18,'#647086')});
+ const height=Math.max(1754,noteY+notes.length*74+110),business=[val('businessAddress'),val('businessEmail'),val('businessPhone')].filter(Boolean),client=[val('clientAddress'),val('clientEmail')].filter(Boolean);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+height+'" viewBox="0 0 '+W+' '+height+'"><rect width="100%" height="100%" fill="#fff"/>'+svgText(val('business')||'Your Business',L,112,34,'#315eea',700)+business.map((v,i)=>svgText(v,L,157+i*32,19)).join('')+svgText('INVOICE',R,118,48,'#1d2c46',700,'end')+svgText(val('invoiceNo')||'INV-0001',R,164,22,'#344158',700,'end')+svgText('Date: '+(val('invoiceDate')||'—'),R,202,19,'#647086',400,'end')+svgText('Due: '+(val('dueDate')||'—'),R,235,19,'#647086',400,'end')+'<line x1="'+L+'" y1="285" x2="'+R+'" y2="285" stroke="#e5eaf1"/>'+svgText('BILL TO',L,350,16,'#8792a4',700)+svgText(val('client')||'Customer name',L,393,24,'#182338',700)+client.map((v,i)=>svgText(v,L,428+i*31,19)).join('')+svgText('DESCRIPTION',L,rowsStart-35,15,'#647086',700)+svgText('QTY',R-380,rowsStart-35,15,'#647086',700,'end')+svgText('RATE',R-180,rowsStart-35,15,'#647086',700,'end')+svgText('AMOUNT',R,rowsStart-35,15,'#647086',700,'end')+'<line x1="'+L+'" y1="'+(rowsStart-13)+'" x2="'+R+'" y2="'+(rowsStart-13)+'" stroke="#dfe5ed"/>'+rows+totalsSvg+notesSvg+'</svg>';
+ try{
+  const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob),img=new Image();
+  img.onload=()=>{try{const canvas=document.createElement('canvas');canvas.width=W;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas unavailable');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,height);ctx.drawImage(img,0,0);const data=canvas.toDataURL('image/png');URL.revokeObjectURL(url);const link=document.createElement('a');link.href=data;link.download=(val('invoiceNo')||'invoice')+'.png';document.body.appendChild(link);link.click();link.remove()}catch(e){URL.revokeObjectURL(url);downloadSvgFallback(svg)}};
+  img.onerror=()=>{URL.revokeObjectURL(url);downloadSvgFallback(svg)};img.src=url;
+ }catch(e){downloadSvgFallback(svg)}
 }
+function downloadSvgFallback(svg){const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=(val('invoiceNo')||'invoice')+'.svg';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
 $('addItem').onclick=()=>{items.push({description:'',qty:1,rate:0});renderItems()};['tax','discount','shipping','paid'].forEach(id=>$(id).addEventListener('input',updateTotals));$('currency').addEventListener('change',e=>{currency=e.target.value;renderItems()});$('imageBtn').onclick=downloadInvoiceImage;$('printBtn').onclick=printInvoice;$('invoiceDate').value=new Date().toISOString().slice(0,10);$('invoiceNo').value='INV-'+new Date().getFullYear()+'-001';$('year').textContent=new Date().getFullYear();items=[{description:'',qty:1,rate:0}];renderItems();document.querySelectorAll('#detailsPanel input,#detailsPanel textarea,#detailsPanel select').forEach(el=>{el.addEventListener('input',()=>{if($('previewPanel').classList.contains('active'))buildPreview()});el.addEventListener('change',()=>{if($('previewPanel').classList.contains('active'))buildPreview()})});
 </script></body></html>
