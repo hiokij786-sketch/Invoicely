@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hiokij786-sketch.github.io/Invoicely/sitemap.xml
